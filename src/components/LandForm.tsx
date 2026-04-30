@@ -14,6 +14,7 @@ interface Props {
 }
 
 const defaults: LandInput = {
+  location: { label: "", source: "manual" },
   soilType: "Loamy",
   nitrogen: 80,
   phosphorus: 45,
