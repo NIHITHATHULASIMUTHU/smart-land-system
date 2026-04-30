@@ -12,6 +12,13 @@ export interface LandLocation {
   lon?: number;
 }
 
+export interface WeatherForecast {
+  currentTempC: number;
+  seasonalAvgTempC: number;
+  seasonalRainfallMm: number;
+  fetchedAt: string;
+}
+
 export interface LandInput {
   location: LandLocation;
   soilType: SoilType;
@@ -20,8 +27,9 @@ export interface LandInput {
   potassium: number;     // kg/ha
   ph: number;
   water: WaterLevel;
-  temperature: number;   // °C
-  rainfall: number;      // mm
+  temperature: number;   // °C  (current / sowing-time)
+  rainfall: number;      // mm  (annual or seasonal baseline supplied by user)
+  weather?: WeatherForecast;  // live forecast, used when present
 }
 
 interface CropProfile {
