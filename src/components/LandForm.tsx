@@ -4,8 +4,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
-import { Sprout, Loader2 } from "lucide-react";
-import type { LandInput, SoilType, WaterLevel } from "@/lib/cropEngine";
+import { Sprout, Loader2, MapPin, Crosshair } from "lucide-react";
+import { toast } from "sonner";
+import type { LandInput, SoilType, WaterLevel, LandLocation } from "@/lib/cropEngine";
 
 interface Props {
   onAnalyze: (input: LandInput) => void;
