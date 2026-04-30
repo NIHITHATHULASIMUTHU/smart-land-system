@@ -1,9 +1,9 @@
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { TrendingUp, ShieldAlert, Sparkles } from "lucide-react";
+import { TrendingUp, TrendingDown, ShieldAlert, Sparkles, CalendarDays, LineChart } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatINR, type CropResult } from "@/lib/cropEngine";
+import { formatINR, formatHarvestDate, type CropResult } from "@/lib/cropEngine";
 
 interface Props {
   crop: CropResult;
@@ -18,6 +18,9 @@ const riskStyles: Record<CropResult["risk"], string> = {
 };
 
 export const CropCard = ({ crop, rank, isBest }: Props) => {
+  const priceUp = crop.priceChangePct >= 0;
+  const TrendIcon = priceUp ? TrendingUp : TrendingDown;
+
   return (
     <Card
       className={cn(
@@ -51,15 +54,49 @@ export const CropCard = ({ crop, rank, isBest }: Props) => {
           <Progress value={crop.suitability} className="h-2" />
         </div>
 
-        <div className="grid grid-cols-2 gap-3 pt-1">
+        {/* Harvest forecast — predicted profit AT harvest time */}
+        <div className="rounded-xl border border-primary/20 bg-primary/5 p-3.5">
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-primary uppercase tracking-wide">
+              <Sparkles className="h-3.5 w-3.5" /> Forecast at harvest
+            </div>
+            <div
+              className={cn(
+                "flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full",
+                priceUp ? "bg-success/15 text-success" : "bg-danger/15 text-danger"
+              )}
+            >
+              <TrendIcon className="h-3 w-3" />
+              {priceUp ? "+" : ""}{crop.priceChangePct}% price
+            </div>
+          </div>
+          <div className="font-display text-2xl font-semibold text-foreground">
+            {formatINR(crop.harvestProfit)}
+          </div>
+          <div className="text-[11px] text-muted-foreground mt-0.5">
+            projected profit / acre at harvest
+          </div>
+          <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-primary/15 text-[11px]">
+            <div className="flex items-center gap-1.5 text-muted-foreground">
+              <CalendarDays className="h-3.5 w-3.5" />
+              <span>{formatHarvestDate(crop.harvestDate)}</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-muted-foreground justify-end">
+              <LineChart className="h-3.5 w-3.5" />
+              <span>₹{crop.priceLow}–{crop.priceHigh}/qtl</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
           <div className="rounded-xl bg-secondary/60 p-3">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
-              <TrendingUp className="h-3.5 w-3.5" /> Expected Profit
+              <TrendingUp className="h-3.5 w-3.5" /> Profit today
             </div>
-            <div className="font-display text-lg font-semibold text-primary">
+            <div className="font-display text-base font-semibold text-foreground">
               {formatINR(crop.profit)}
             </div>
-            <div className="text-[11px] text-muted-foreground">per acre</div>
+            <div className="text-[11px] text-muted-foreground">at current price</div>
           </div>
           <div className="rounded-xl bg-secondary/60 p-3">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
@@ -68,6 +105,7 @@ export const CropCard = ({ crop, rank, isBest }: Props) => {
             <Badge variant="outline" className={cn("font-semibold border", riskStyles[crop.risk])}>
               {crop.risk}
             </Badge>
+            <div className="text-[11px] text-muted-foreground mt-1">{crop.growthDays}d to harvest</div>
           </div>
         </div>
 
