@@ -87,10 +87,54 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          if (!data.location.label.trim()) {
+            toast.error("Please set a location (use GPS or enter manually)");
+            return;
+          }
           onAnalyze(data);
         }}
         className="grid grid-cols-1 sm:grid-cols-2 gap-5"
       >
+        <div className="sm:col-span-2 space-y-2">
+          <Label className="text-sm font-medium flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5 text-primary" /> Field Location
+          </Label>
+          <div className="flex gap-2">
+            <Input
+              placeholder="Enter village/city or coordinates"
+              value={data.location.label}
+              onChange={(e) =>
+                setLocation({
+                  label: e.target.value,
+                  source: "manual",
+                  lat: undefined,
+                  lon: undefined,
+                })
+              }
+              className="bg-background flex-1"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={useGps}
+              disabled={locating}
+              className="shrink-0"
+            >
+              {locating ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Crosshair className="h-4 w-4" />
+              )}
+              Use GPS
+            </Button>
+          </div>
+          {data.location.source === "gps" && data.location.lat != null && (
+            <p className="text-[11px] text-muted-foreground">
+              📍 GPS captured: {data.location.lat}°, {data.location.lon}°
+            </p>
+          )}
+        </div>
+
         <div className="space-y-2">
           <Label className="text-sm font-medium">Soil Type</Label>
           <Select value={data.soilType} onValueChange={(v) => update("soilType", v as SoilType)}>
