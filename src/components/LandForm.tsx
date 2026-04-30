@@ -1,0 +1,106 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card } from "@/components/ui/card";
+import { Sprout, Loader2 } from "lucide-react";
+import type { LandInput, SoilType, WaterLevel } from "@/lib/cropEngine";
+
+interface Props {
+  onAnalyze: (input: LandInput) => void;
+  loading?: boolean;
+}
+
+const defaults: LandInput = {
+  soilType: "Loamy",
+  nitrogen: 80,
+  phosphorus: 45,
+  potassium: 50,
+  ph: 6.5,
+  water: "Medium",
+  temperature: 26,
+  rainfall: 800,
+};
+
+export const LandForm = ({ onAnalyze, loading }: Props) => {
+  const [data, setData] = useState<LandInput>(defaults);
+
+  const update = <K extends keyof LandInput>(key: K, value: LandInput[K]) =>
+    setData((d) => ({ ...d, [key]: value }));
+
+  const numField = (key: keyof LandInput, label: string, suffix?: string, step = "1") => (
+    <div className="space-y-2">
+      <Label htmlFor={key} className="text-sm font-medium">
+        {label} {suffix && <span className="text-muted-foreground font-normal">({suffix})</span>}
+      </Label>
+      <Input
+        id={key}
+        type="number"
+        step={step}
+        value={data[key] as number}
+        onChange={(e) => update(key, Number(e.target.value) as never)}
+        className="bg-background"
+      />
+    </div>
+  );
+
+  return (
+    <Card className="p-6 md:p-8 shadow-card border-border/60 bg-gradient-card">
+      <div className="flex items-center gap-3 mb-6">
+        <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
+          <Sprout className="h-5 w-5" />
+        </div>
+        <div>
+          <h2 className="font-display text-2xl font-semibold text-foreground">Analyze your land</h2>
+          <p className="text-sm text-muted-foreground">Enter soil, water and climate details</p>
+        </div>
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onAnalyze(data);
+        }}
+        className="grid grid-cols-1 sm:grid-cols-2 gap-5"
+      >
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Soil Type</Label>
+          <Select value={data.soilType} onValueChange={(v) => update("soilType", v as SoilType)}>
+            <SelectTrigger className="bg-background"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Sandy">Sandy</SelectItem>
+              <SelectItem value="Clay">Clay</SelectItem>
+              <SelectItem value="Loamy">Loamy</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Water Availability</Label>
+          <Select value={data.water} onValueChange={(v) => update("water", v as WaterLevel)}>
+            <SelectTrigger className="bg-background"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Low">Low</SelectItem>
+              <SelectItem value="Medium">Medium</SelectItem>
+              <SelectItem value="High">High</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {numField("nitrogen", "Nitrogen (N)", "kg/ha")}
+        {numField("phosphorus", "Phosphorus (P)", "kg/ha")}
+        {numField("potassium", "Potassium (K)", "kg/ha")}
+        {numField("ph", "Soil pH", "0–14", "0.1")}
+        {numField("temperature", "Temperature", "°C")}
+        {numField("rainfall", "Rainfall", "mm")}
+
+        <div className="sm:col-span-2 pt-2">
+          <Button type="submit" variant="hero" size="lg" className="w-full" disabled={loading}>
+            {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Analyzing…</> : "Get AI recommendations"}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+};
