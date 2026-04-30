@@ -54,11 +54,20 @@ export interface CropResult {
   name: string;
   emoji: string;
   suitability: number;       // 0-100
-  profit: number;            // ₹/acre
+  profit: number;            // ₹/acre — TODAY's price (baseline)
   revenue: number;
   cost: number;
   risk: RiskLevel;
   reason: string;
+  // Harvest-time forecast
+  growthDays: number;
+  harvestDate: string;
+  forecastPricePerQuintal: number;
+  priceLow: number;
+  priceHigh: number;
+  harvestRevenue: number;
+  harvestProfit: number;
+  priceChangePct: number;
 }
 
 const inRange = (v: number, [lo, hi]: [number, number]) =>
@@ -69,7 +78,15 @@ const npkScore = (input: LandInput, ideal: { n: number; p: number; k: number }) 
   return (diff(input.nitrogen, ideal.n) + diff(input.phosphorus, ideal.p) + diff(input.potassium, ideal.k)) / 3;
 };
 
+const addDays = (d: Date, days: number) => {
+  const r = new Date(d);
+  r.setDate(r.getDate() + days);
+  return r;
+};
+
 export function recommendCrops(input: LandInput): CropResult[] {
+  const today = new Date();
+
   return CROPS.map((c) => {
     const soilOk = c.soils.includes(input.soilType) ? 1 : 0.35;
     const waterOk = c.water.includes(input.water) ? 1 : 0.4;
@@ -82,10 +99,20 @@ export function recommendCrops(input: LandInput): CropResult[] {
       (soilOk * 0.18 + waterOk * 0.18 + phOk * 0.16 + tempOk * 0.16 + rainOk * 0.16 + npk * 0.16) * 100
     );
 
-    // Profit scales slightly with suitability (yield drops on bad land)
+    // Yield scales with suitability
     const yieldFactor = 0.5 + (suitability / 100) * 0.6;
-    const revenue = c.yieldPerAcre * yieldFactor * c.marketPricePerQuintal;
+    const effectiveYield = c.yieldPerAcre * yieldFactor;
+    const revenue = effectiveYield * c.marketPricePerQuintal;
     const profit = Math.round(revenue - c.costPerAcre);
+
+    // ---- Harvest-time price forecast ----
+    const forecastPricePerQuintal = Math.round(c.marketPricePerQuintal * (1 + c.harvestPriceTrend));
+    const priceLow = Math.round(forecastPricePerQuintal * (1 - c.priceVolatility));
+    const priceHigh = Math.round(forecastPricePerQuintal * (1 + c.priceVolatility));
+    const harvestRevenue = Math.round(effectiveYield * forecastPricePerQuintal);
+    const harvestProfit = harvestRevenue - c.costPerAcre;
+    const priceChangePct = Math.round(c.harvestPriceTrend * 1000) / 10;
+    const harvestDate = addDays(today, c.growthDays).toISOString();
 
     // Risk
     let riskScore = 0;
@@ -93,9 +120,9 @@ export function recommendCrops(input: LandInput): CropResult[] {
     if (input.water === "Medium" && c.waterDependence > 0.8) riskScore += 1;
     if (input.rainfall < c.rainRange[0] * 0.7 || input.rainfall > c.rainRange[1] * 1.3) riskScore += 1;
     if (suitability < 55) riskScore += 1;
+    if (c.priceVolatility >= 0.12) riskScore += 1;
     const risk: RiskLevel = riskScore >= 3 ? "High" : riskScore >= 1 ? "Medium" : "Low";
 
-    // Reason
     const reasons: string[] = [];
     if (soilOk === 1) reasons.push(`thrives in ${input.soilType.toLowerCase()} soil`);
     if (waterOk === 1) reasons.push(`matches ${input.water.toLowerCase()} water availability`);
@@ -114,13 +141,21 @@ export function recommendCrops(input: LandInput): CropResult[] {
       cost: c.costPerAcre,
       risk,
       reason,
+      growthDays: c.growthDays,
+      harvestDate,
+      forecastPricePerQuintal,
+      priceLow,
+      priceHigh,
+      harvestRevenue,
+      harvestProfit,
+      priceChangePct,
     };
   })
-    // Composite ranking: suitability + profit + risk
+    // Rank by suitability + HARVEST profit + risk
     .sort((a, b) => {
       const riskW = { Low: 1, Medium: 0.85, High: 0.65 } as const;
       const score = (r: CropResult) =>
-        r.suitability * 0.5 + (r.profit / 1000) * 0.5 * riskW[r.risk] * 1;
+        r.suitability * 0.5 + (r.harvestProfit / 1000) * 0.5 * riskW[r.risk];
       return score(b) - score(a);
     });
 }
