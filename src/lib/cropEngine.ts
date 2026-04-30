@@ -26,33 +26,48 @@ interface CropProfile {
   rainRange: [number, number];
   npkIdeal: { n: number; p: number; k: number };
   yieldPerAcre: number;     // quintals
-  marketPricePerQuintal: number; // ₹
+  marketPricePerQuintal: number; // ₹ (today's mandi price)
   costPerAcre: number;      // ₹
   waterDependence: number;  // 0-1 (1 = very thirsty)
+  growthDays: number;       // crop duration sowing → harvest
+  // Expected price drift at harvest vs today (e.g. 0.05 = +5%, -0.08 = -8%)
+  // Driven by historical seasonality of arrivals at harvest peak.
+  harvestPriceTrend: number;
+  // Volatility band ± around the trend (e.g. 0.06 = ±6%)
+  priceVolatility: number;
 }
 
 const CROPS: CropProfile[] = [
-  { name: "Rice", emoji: "🌾", soils: ["Clay", "Loamy"], water: ["High"], phRange: [5.5, 7], tempRange: [20, 35], rainRange: [1000, 2500], npkIdeal: { n: 100, p: 50, k: 50 }, yieldPerAcre: 22, marketPricePerQuintal: 2100, costPerAcre: 28000, waterDependence: 0.95 },
-  { name: "Wheat", emoji: "🌿", soils: ["Loamy", "Clay"], water: ["Medium", "High"], phRange: [6, 7.5], tempRange: [10, 25], rainRange: [400, 1100], npkIdeal: { n: 120, p: 60, k: 40 }, yieldPerAcre: 18, marketPricePerQuintal: 2300, costPerAcre: 22000, waterDependence: 0.6 },
-  { name: "Groundnut", emoji: "🥜", soils: ["Sandy", "Loamy"], water: ["Low", "Medium"], phRange: [6, 7.5], tempRange: [20, 32], rainRange: [400, 900], npkIdeal: { n: 25, p: 50, k: 75 }, yieldPerAcre: 9, marketPricePerQuintal: 6200, costPerAcre: 24000, waterDependence: 0.3 },
-  { name: "Cotton", emoji: "☁️", soils: ["Loamy", "Clay"], water: ["Medium"], phRange: [6, 8], tempRange: [21, 35], rainRange: [500, 1100], npkIdeal: { n: 100, p: 50, k: 50 }, yieldPerAcre: 7, marketPricePerQuintal: 7000, costPerAcre: 32000, waterDependence: 0.55 },
-  { name: "Maize", emoji: "🌽", soils: ["Loamy", "Sandy"], water: ["Medium"], phRange: [5.5, 7.5], tempRange: [18, 32], rainRange: [500, 1200], npkIdeal: { n: 120, p: 60, k: 40 }, yieldPerAcre: 24, marketPricePerQuintal: 2000, costPerAcre: 20000, waterDependence: 0.5 },
-  { name: "Sugarcane", emoji: "🎋", soils: ["Loamy", "Clay"], water: ["High"], phRange: [6, 7.5], tempRange: [20, 35], rainRange: [1000, 2000], npkIdeal: { n: 150, p: 60, k: 60 }, yieldPerAcre: 350, marketPricePerQuintal: 320, costPerAcre: 60000, waterDependence: 0.95 },
-  { name: "Pulses", emoji: "🫘", soils: ["Loamy", "Sandy", "Clay"], water: ["Low", "Medium"], phRange: [6, 7.5], tempRange: [18, 30], rainRange: [400, 900], npkIdeal: { n: 20, p: 40, k: 20 }, yieldPerAcre: 8, marketPricePerQuintal: 6500, costPerAcre: 18000, waterDependence: 0.25 },
-  { name: "Millet", emoji: "🌾", soils: ["Sandy", "Loamy"], water: ["Low"], phRange: [5, 8], tempRange: [25, 35], rainRange: [300, 700], npkIdeal: { n: 40, p: 20, k: 20 }, yieldPerAcre: 10, marketPricePerQuintal: 2400, costPerAcre: 12000, waterDependence: 0.2 },
-  { name: "Soybean", emoji: "🌱", soils: ["Loamy", "Clay"], water: ["Medium"], phRange: [6, 7.5], tempRange: [20, 30], rainRange: [600, 1200], npkIdeal: { n: 30, p: 60, k: 40 }, yieldPerAcre: 12, marketPricePerQuintal: 4500, costPerAcre: 18000, waterDependence: 0.45 },
-  { name: "Tomato", emoji: "🍅", soils: ["Loamy", "Sandy"], water: ["Medium", "High"], phRange: [6, 7], tempRange: [18, 30], rainRange: [500, 1200], npkIdeal: { n: 120, p: 80, k: 100 }, yieldPerAcre: 180, marketPricePerQuintal: 1500, costPerAcre: 55000, waterDependence: 0.7 },
+  { name: "Rice",      emoji: "🌾", soils: ["Clay", "Loamy"],          water: ["High"],            phRange: [5.5, 7],   tempRange: [20, 35], rainRange: [1000, 2500], npkIdeal: { n: 100, p: 50, k: 50 }, yieldPerAcre: 22,  marketPricePerQuintal: 2100, costPerAcre: 28000, waterDependence: 0.95, growthDays: 130, harvestPriceTrend: -0.06, priceVolatility: 0.05 },
+  { name: "Wheat",     emoji: "🌿", soils: ["Loamy", "Clay"],          water: ["Medium", "High"],  phRange: [6, 7.5],   tempRange: [10, 25], rainRange: [400, 1100],  npkIdeal: { n: 120, p: 60, k: 40 }, yieldPerAcre: 18,  marketPricePerQuintal: 2300, costPerAcre: 22000, waterDependence: 0.6,  growthDays: 140, harvestPriceTrend: -0.04, priceVolatility: 0.04 },
+  { name: "Groundnut", emoji: "🥜", soils: ["Sandy", "Loamy"],         water: ["Low", "Medium"],   phRange: [6, 7.5],   tempRange: [20, 32], rainRange: [400, 900],   npkIdeal: { n: 25, p: 50, k: 75 },  yieldPerAcre: 9,   marketPricePerQuintal: 6200, costPerAcre: 24000, waterDependence: 0.3,  growthDays: 110, harvestPriceTrend: 0.05,  priceVolatility: 0.07 },
+  { name: "Cotton",    emoji: "☁️", soils: ["Loamy", "Clay"],          water: ["Medium"],          phRange: [6, 8],     tempRange: [21, 35], rainRange: [500, 1100],  npkIdeal: { n: 100, p: 50, k: 50 }, yieldPerAcre: 7,   marketPricePerQuintal: 7000, costPerAcre: 32000, waterDependence: 0.55, growthDays: 180, harvestPriceTrend: 0.04,  priceVolatility: 0.09 },
+  { name: "Maize",     emoji: "🌽", soils: ["Loamy", "Sandy"],         water: ["Medium"],          phRange: [5.5, 7.5], tempRange: [18, 32], rainRange: [500, 1200],  npkIdeal: { n: 120, p: 60, k: 40 }, yieldPerAcre: 24,  marketPricePerQuintal: 2000, costPerAcre: 20000, waterDependence: 0.5,  growthDays: 100, harvestPriceTrend: -0.03, priceVolatility: 0.05 },
+  { name: "Sugarcane", emoji: "🎋", soils: ["Loamy", "Clay"],          water: ["High"],            phRange: [6, 7.5],   tempRange: [20, 35], rainRange: [1000, 2000], npkIdeal: { n: 150, p: 60, k: 60 }, yieldPerAcre: 350, marketPricePerQuintal: 320,  costPerAcre: 60000, waterDependence: 0.95, growthDays: 330, harvestPriceTrend: 0.03,  priceVolatility: 0.03 },
+  { name: "Pulses",    emoji: "🫘", soils: ["Loamy", "Sandy", "Clay"], water: ["Low", "Medium"],   phRange: [6, 7.5],   tempRange: [18, 30], rainRange: [400, 900],   npkIdeal: { n: 20, p: 40, k: 20 },  yieldPerAcre: 8,   marketPricePerQuintal: 6500, costPerAcre: 18000, waterDependence: 0.25, growthDays: 110, harvestPriceTrend: 0.07,  priceVolatility: 0.08 },
+  { name: "Millet",    emoji: "🌾", soils: ["Sandy", "Loamy"],         water: ["Low"],             phRange: [5, 8],     tempRange: [25, 35], rainRange: [300, 700],   npkIdeal: { n: 40, p: 20, k: 20 },  yieldPerAcre: 10,  marketPricePerQuintal: 2400, costPerAcre: 12000, waterDependence: 0.2,  growthDays: 90,  harvestPriceTrend: 0.06,  priceVolatility: 0.06 },
+  { name: "Soybean",   emoji: "🌱", soils: ["Loamy", "Clay"],          water: ["Medium"],          phRange: [6, 7.5],   tempRange: [20, 30], rainRange: [600, 1200],  npkIdeal: { n: 30, p: 60, k: 40 },  yieldPerAcre: 12,  marketPricePerQuintal: 4500, costPerAcre: 18000, waterDependence: 0.45, growthDays: 100, harvestPriceTrend: 0.02,  priceVolatility: 0.07 },
+  { name: "Tomato",    emoji: "🍅", soils: ["Loamy", "Sandy"],         water: ["Medium", "High"],  phRange: [6, 7],     tempRange: [18, 30], rainRange: [500, 1200],  npkIdeal: { n: 120, p: 80, k: 100 },yieldPerAcre: 180, marketPricePerQuintal: 1500, costPerAcre: 55000, waterDependence: 0.7,  growthDays: 90,  harvestPriceTrend: 0.10,  priceVolatility: 0.18 },
 ];
 
 export interface CropResult {
   name: string;
   emoji: string;
   suitability: number;       // 0-100
-  profit: number;            // ₹/acre
+  profit: number;            // ₹/acre — TODAY's price (baseline)
   revenue: number;
   cost: number;
   risk: RiskLevel;
   reason: string;
+  // Harvest-time forecast
+  growthDays: number;
+  harvestDate: string;
+  forecastPricePerQuintal: number;
+  priceLow: number;
+  priceHigh: number;
+  harvestRevenue: number;
+  harvestProfit: number;
+  priceChangePct: number;
 }
 
 const inRange = (v: number, [lo, hi]: [number, number]) =>
@@ -63,7 +78,15 @@ const npkScore = (input: LandInput, ideal: { n: number; p: number; k: number }) 
   return (diff(input.nitrogen, ideal.n) + diff(input.phosphorus, ideal.p) + diff(input.potassium, ideal.k)) / 3;
 };
 
+const addDays = (d: Date, days: number) => {
+  const r = new Date(d);
+  r.setDate(r.getDate() + days);
+  return r;
+};
+
 export function recommendCrops(input: LandInput): CropResult[] {
+  const today = new Date();
+
   return CROPS.map((c) => {
     const soilOk = c.soils.includes(input.soilType) ? 1 : 0.35;
     const waterOk = c.water.includes(input.water) ? 1 : 0.4;
@@ -76,10 +99,20 @@ export function recommendCrops(input: LandInput): CropResult[] {
       (soilOk * 0.18 + waterOk * 0.18 + phOk * 0.16 + tempOk * 0.16 + rainOk * 0.16 + npk * 0.16) * 100
     );
 
-    // Profit scales slightly with suitability (yield drops on bad land)
+    // Yield scales with suitability
     const yieldFactor = 0.5 + (suitability / 100) * 0.6;
-    const revenue = c.yieldPerAcre * yieldFactor * c.marketPricePerQuintal;
+    const effectiveYield = c.yieldPerAcre * yieldFactor;
+    const revenue = effectiveYield * c.marketPricePerQuintal;
     const profit = Math.round(revenue - c.costPerAcre);
+
+    // ---- Harvest-time price forecast ----
+    const forecastPricePerQuintal = Math.round(c.marketPricePerQuintal * (1 + c.harvestPriceTrend));
+    const priceLow = Math.round(forecastPricePerQuintal * (1 - c.priceVolatility));
+    const priceHigh = Math.round(forecastPricePerQuintal * (1 + c.priceVolatility));
+    const harvestRevenue = Math.round(effectiveYield * forecastPricePerQuintal);
+    const harvestProfit = harvestRevenue - c.costPerAcre;
+    const priceChangePct = Math.round(c.harvestPriceTrend * 1000) / 10;
+    const harvestDate = addDays(today, c.growthDays).toISOString();
 
     // Risk
     let riskScore = 0;
@@ -87,9 +120,9 @@ export function recommendCrops(input: LandInput): CropResult[] {
     if (input.water === "Medium" && c.waterDependence > 0.8) riskScore += 1;
     if (input.rainfall < c.rainRange[0] * 0.7 || input.rainfall > c.rainRange[1] * 1.3) riskScore += 1;
     if (suitability < 55) riskScore += 1;
+    if (c.priceVolatility >= 0.12) riskScore += 1;
     const risk: RiskLevel = riskScore >= 3 ? "High" : riskScore >= 1 ? "Medium" : "Low";
 
-    // Reason
     const reasons: string[] = [];
     if (soilOk === 1) reasons.push(`thrives in ${input.soilType.toLowerCase()} soil`);
     if (waterOk === 1) reasons.push(`matches ${input.water.toLowerCase()} water availability`);
@@ -108,13 +141,21 @@ export function recommendCrops(input: LandInput): CropResult[] {
       cost: c.costPerAcre,
       risk,
       reason,
+      growthDays: c.growthDays,
+      harvestDate,
+      forecastPricePerQuintal,
+      priceLow,
+      priceHigh,
+      harvestRevenue,
+      harvestProfit,
+      priceChangePct,
     };
   })
-    // Composite ranking: suitability + profit + risk
+    // Rank by suitability + HARVEST profit + risk
     .sort((a, b) => {
       const riskW = { Low: 1, Medium: 0.85, High: 0.65 } as const;
       const score = (r: CropResult) =>
-        r.suitability * 0.5 + (r.profit / 1000) * 0.5 * riskW[r.risk] * 1;
+        r.suitability * 0.5 + (r.harvestProfit / 1000) * 0.5 * riskW[r.risk];
       return score(b) - score(a);
     });
 }
@@ -143,3 +184,6 @@ export function suggestMixedCropping(results: CropResult[]): MixedCrop | null {
 
 export const formatINR = (n: number) =>
   new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
+
+export const formatHarvestDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
