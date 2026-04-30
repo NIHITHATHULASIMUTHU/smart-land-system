@@ -3,19 +3,20 @@ import { LandForm } from "@/components/LandForm";
 import { CropCard } from "@/components/CropCard";
 import { ProfitChart } from "@/components/ProfitChart";
 import { MixedCroppingCard } from "@/components/MixedCroppingCard";
-import { recommendCrops, suggestMixedCropping, type LandInput, type CropResult } from "@/lib/cropEngine";
-import { Leaf, Brain, BarChart3 } from "lucide-react";
+import { recommendCrops, suggestMixedCropping, type LandInput, type CropResult, type LandLocation } from "@/lib/cropEngine";
+import { Leaf, Brain, BarChart3, MapPin, Crosshair } from "lucide-react";
 import heroImg from "@/assets/hero-fields.jpg";
 
 const Index = () => {
   const [results, setResults] = useState<CropResult[] | null>(null);
+  const [analyzedLocation, setAnalyzedLocation] = useState<LandLocation | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleAnalyze = (input: LandInput) => {
     setLoading(true);
-    // small artificial delay for the AI feel
     setTimeout(() => {
       setResults(recommendCrops(input));
+      setAnalyzedLocation(input.location);
       setLoading(false);
       setTimeout(() => {
         document.getElementById("results")?.scrollIntoView({ behavior: "smooth" });
