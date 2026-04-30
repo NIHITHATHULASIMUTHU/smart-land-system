@@ -102,13 +102,21 @@ const addDays = (d: Date, days: number) => {
 
 export function recommendCrops(input: LandInput): CropResult[] {
   const today = new Date();
+  const wx = input.weather;
 
   return CROPS.map((c) => {
+    // Use live forecast values when available — blend current temp with seasonal mean.
+    const effTemp = wx ? (wx.currentTempC * 0.4 + wx.seasonalAvgTempC * 0.6) : input.temperature;
+    // Scale forecast rainfall (over forecast window) to the crop growth period.
+    const effRain = wx
+      ? Math.round((wx.seasonalRainfallMm / 120) * c.growthDays)
+      : input.rainfall;
+
     const soilOk = c.soils.includes(input.soilType) ? 1 : 0.35;
     const waterOk = c.water.includes(input.water) ? 1 : 0.4;
     const phOk = inRange(input.ph, c.phRange);
-    const tempOk = inRange(input.temperature, c.tempRange);
-    const rainOk = inRange(input.rainfall, c.rainRange);
+    const tempOk = inRange(effTemp, c.tempRange);
+    const rainOk = inRange(effRain, c.rainRange);
     const npk = npkScore(input, c.npkIdeal);
 
     const suitability = Math.round(
@@ -122,19 +130,22 @@ export function recommendCrops(input: LandInput): CropResult[] {
     const profit = Math.round(revenue - c.costPerAcre);
 
     // ---- Harvest-time price forecast ----
-    const forecastPricePerQuintal = Math.round(c.marketPricePerQuintal * (1 + c.harvestPriceTrend));
+    // Adverse weather (drought/flood vs crop needs) drives prices up at harvest.
+    const rainStress = effRain < c.rainRange[0] * 0.7 ? 0.04 : effRain > c.rainRange[1] * 1.3 ? 0.03 : 0;
+    const trend = c.harvestPriceTrend + rainStress;
+    const forecastPricePerQuintal = Math.round(c.marketPricePerQuintal * (1 + trend));
     const priceLow = Math.round(forecastPricePerQuintal * (1 - c.priceVolatility));
     const priceHigh = Math.round(forecastPricePerQuintal * (1 + c.priceVolatility));
     const harvestRevenue = Math.round(effectiveYield * forecastPricePerQuintal);
     const harvestProfit = harvestRevenue - c.costPerAcre;
-    const priceChangePct = Math.round(c.harvestPriceTrend * 1000) / 10;
+    const priceChangePct = Math.round(trend * 1000) / 10;
     const harvestDate = addDays(today, c.growthDays).toISOString();
 
     // Risk
     let riskScore = 0;
     if (input.water === "Low" && c.waterDependence > 0.6) riskScore += 2;
     if (input.water === "Medium" && c.waterDependence > 0.8) riskScore += 1;
-    if (input.rainfall < c.rainRange[0] * 0.7 || input.rainfall > c.rainRange[1] * 1.3) riskScore += 1;
+    if (effRain < c.rainRange[0] * 0.7 || effRain > c.rainRange[1] * 1.3) riskScore += 1;
     if (suitability < 55) riskScore += 1;
     if (c.priceVolatility >= 0.12) riskScore += 1;
     const risk: RiskLevel = riskScore >= 3 ? "High" : riskScore >= 1 ? "Medium" : "Low";
@@ -143,8 +154,8 @@ export function recommendCrops(input: LandInput): CropResult[] {
     if (soilOk === 1) reasons.push(`thrives in ${input.soilType.toLowerCase()} soil`);
     if (waterOk === 1) reasons.push(`matches ${input.water.toLowerCase()} water availability`);
     if (phOk > 0.85) reasons.push(`pH ${input.ph} is optimal`);
-    if (tempOk > 0.85) reasons.push(`temperature ${input.temperature}°C is ideal`);
-    if (rainOk > 0.85) reasons.push(`rainfall ${input.rainfall}mm fits requirement`);
+    if (tempOk > 0.85) reasons.push(`forecast temp ${Math.round(effTemp)}°C is ideal`);
+    if (rainOk > 0.85) reasons.push(`projected rainfall ${effRain}mm fits requirement`);
     if (reasons.length === 0) reasons.push("conditions are partially suitable");
     const reason = `${c.name} ${reasons.slice(0, 3).join(", ")}.`;
 
