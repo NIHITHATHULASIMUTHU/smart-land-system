@@ -4,9 +4,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
-import { Sprout, Loader2, MapPin, Crosshair } from "lucide-react";
+import { Sprout, Loader2, MapPin, Crosshair, CloudSun } from "lucide-react";
 import { toast } from "sonner";
-import type { LandInput, SoilType, WaterLevel, LandLocation } from "@/lib/cropEngine";
+import type { LandInput, SoilType, WaterLevel, LandLocation, WeatherForecast } from "@/lib/cropEngine";
+import { fetchWeather, geocodePlace, type WeatherSnapshot } from "@/lib/weather";
 
 interface Props {
   onAnalyze: (input: LandInput) => void;
@@ -28,11 +29,32 @@ const defaults: LandInput = {
 export const LandForm = ({ onAnalyze, loading }: Props) => {
   const [data, setData] = useState<LandInput>(defaults);
   const [locating, setLocating] = useState(false);
+  const [fetchingWx, setFetchingWx] = useState(false);
+  const [wx, setWx] = useState<WeatherSnapshot | null>(null);
 
   const update = <K extends keyof LandInput>(key: K, value: LandInput[K]) =>
     setData((d) => ({ ...d, [key]: value }));
 
   const setLocation = (loc: LandLocation) => update("location", loc);
+
+  const loadWeatherFor = async (lat: number, lon: number) => {
+    setFetchingWx(true);
+    try {
+      const snap = await fetchWeather(lat, lon);
+      setWx(snap);
+      // Auto-fill temperature & rainfall fields with live data
+      setData((d) => ({
+        ...d,
+        temperature: snap.currentTempC,
+        rainfall: snap.seasonalRainfallMm,
+      }));
+      toast.success(`Weather loaded · ${snap.currentTempC}°C, ~${snap.seasonalRainfallMm}mm projected`);
+    } catch (e) {
+      toast.error("Could not load weather forecast");
+    } finally {
+      setFetchingWx(false);
+    }
+  };
 
   const useGps = () => {
     if (!("geolocation" in navigator)) {
@@ -41,12 +63,13 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
     }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const lat = +pos.coords.latitude.toFixed(4);
         const lon = +pos.coords.longitude.toFixed(4);
         setLocation({ label: `${lat}°, ${lon}°`, source: "gps", lat, lon });
         toast.success("Location captured from GPS");
         setLocating(false);
+        await loadWeatherFor(lat, lon);
       },
       (err) => {
         toast.error(err.message || "Could not access your location");
@@ -54,6 +77,28 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
+  };
+
+  const resolveManualLocation = async () => {
+    const q = data.location.label.trim();
+    if (!q) {
+      toast.error("Enter a place name first");
+      return;
+    }
+    setFetchingWx(true);
+    try {
+      const geo = await geocodePlace(q);
+      if (!geo) {
+        toast.error(`Could not find "${q}"`);
+        setFetchingWx(false);
+        return;
+      }
+      setLocation({ label: geo.label, source: "manual", lat: geo.lat, lon: geo.lon });
+      await loadWeatherFor(geo.lat, geo.lon);
+    } catch {
+      toast.error("Failed to look up location");
+      setFetchingWx(false);
+    }
   };
 
   const numField = (key: keyof LandInput, label: string, suffix?: string, step = "1") => (
@@ -91,7 +136,15 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
             toast.error("Please set a location (use GPS or enter manually)");
             return;
           }
-          onAnalyze(data);
+          const weather: WeatherForecast | undefined = wx
+            ? {
+                currentTempC: wx.currentTempC,
+                seasonalAvgTempC: wx.seasonalAvgTempC,
+                seasonalRainfallMm: wx.seasonalRainfallMm,
+                fetchedAt: wx.fetchedAt,
+              }
+            : undefined;
+          onAnalyze({ ...data, weather });
         }}
         className="grid grid-cols-1 sm:grid-cols-2 gap-5"
       >
@@ -101,7 +154,7 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
           </Label>
           <div className="flex gap-2">
             <Input
-              placeholder="Enter village/city or coordinates"
+              placeholder="City / village (e.g. Nashik)"
               value={data.location.label}
               onChange={(e) =>
                 setLocation({
@@ -111,27 +164,44 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
                   lon: undefined,
                 })
               }
+              onBlur={() => {
+                if (data.location.source === "manual" && data.location.label.trim() && !data.location.lat) {
+                  resolveManualLocation();
+                }
+              }}
               className="bg-background flex-1"
             />
             <Button
               type="button"
               variant="outline"
               onClick={useGps}
-              disabled={locating}
+              disabled={locating || fetchingWx}
               className="shrink-0"
             >
-              {locating ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Crosshair className="h-4 w-4" />
-              )}
+              {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crosshair className="h-4 w-4" />}
               Use GPS
             </Button>
           </div>
-          {data.location.source === "gps" && data.location.lat != null && (
+          {data.location.lat != null && (
             <p className="text-[11px] text-muted-foreground">
-              📍 GPS captured: {data.location.lat}°, {data.location.lon}°
+              📍 {data.location.label} · {data.location.lat}°, {data.location.lon}°
             </p>
+          )}
+
+          {(fetchingWx || wx) && (
+            <div className="mt-2 rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs">
+              <div className="flex items-center gap-1.5 font-semibold text-primary mb-1">
+                <CloudSun className="h-3.5 w-3.5" />
+                {fetchingWx ? "Fetching live weather…" : "Live weather & seasonal forecast"}
+              </div>
+              {wx && (
+                <div className="grid grid-cols-3 gap-2 text-muted-foreground">
+                  <div><span className="font-semibold text-foreground">{wx.currentTempC}°C</span><div>now</div></div>
+                  <div><span className="font-semibold text-foreground">{wx.seasonalAvgTempC}°C</span><div>{wx.forecastDays}-day avg</div></div>
+                  <div><span className="font-semibold text-foreground">{wx.seasonalRainfallMm} mm</span><div>~120-day rain</div></div>
+                </div>
+              )}
+            </div>
           )}
         </div>
 
@@ -167,7 +237,7 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
         {numField("rainfall", "Rainfall", "mm")}
 
         <div className="sm:col-span-2 pt-2">
-          <Button type="submit" variant="hero" size="lg" className="w-full" disabled={loading}>
+          <Button type="submit" variant="hero" size="lg" className="w-full" disabled={loading || fetchingWx}>
             {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Analyzing…</> : "Get AI recommendations"}
           </Button>
         </div>
