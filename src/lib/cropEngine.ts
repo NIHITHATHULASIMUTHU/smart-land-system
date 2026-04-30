@@ -26,9 +26,15 @@ interface CropProfile {
   rainRange: [number, number];
   npkIdeal: { n: number; p: number; k: number };
   yieldPerAcre: number;     // quintals
-  marketPricePerQuintal: number; // ₹
+  marketPricePerQuintal: number; // ₹ (today's mandi price)
   costPerAcre: number;      // ₹
   waterDependence: number;  // 0-1 (1 = very thirsty)
+  growthDays: number;       // crop duration sowing → harvest
+  // Expected price drift at harvest vs today (e.g. 0.05 = +5%, -0.08 = -8%)
+  // Driven by historical seasonality of arrivals at harvest peak.
+  harvestPriceTrend: number;
+  // Volatility band ± around the trend (e.g. 0.06 = ±6%)
+  priceVolatility: number;
 }
 
 const CROPS: CropProfile[] = [
