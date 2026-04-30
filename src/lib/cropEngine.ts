@@ -1,0 +1,145 @@
+// Smart Land Intelligence — Crop recommendation engine
+// Simulates a Random-Forest style scoring model in TypeScript.
+
+export type SoilType = "Sandy" | "Clay" | "Loamy";
+export type WaterLevel = "Low" | "Medium" | "High";
+export type RiskLevel = "Low" | "Medium" | "High";
+
+export interface LandInput {
+  soilType: SoilType;
+  nitrogen: number;      // kg/ha
+  phosphorus: number;    // kg/ha
+  potassium: number;     // kg/ha
+  ph: number;
+  water: WaterLevel;
+  temperature: number;   // °C
+  rainfall: number;      // mm
+}
+
+interface CropProfile {
+  name: string;
+  emoji: string;
+  soils: SoilType[];
+  water: WaterLevel[];
+  phRange: [number, number];
+  tempRange: [number, number];
+  rainRange: [number, number];
+  npkIdeal: { n: number; p: number; k: number };
+  yieldPerAcre: number;     // quintals
+  marketPricePerQuintal: number; // ₹
+  costPerAcre: number;      // ₹
+  waterDependence: number;  // 0-1 (1 = very thirsty)
+}
+
+const CROPS: CropProfile[] = [
+  { name: "Rice", emoji: "🌾", soils: ["Clay", "Loamy"], water: ["High"], phRange: [5.5, 7], tempRange: [20, 35], rainRange: [1000, 2500], npkIdeal: { n: 100, p: 50, k: 50 }, yieldPerAcre: 22, marketPricePerQuintal: 2100, costPerAcre: 28000, waterDependence: 0.95 },
+  { name: "Wheat", emoji: "🌿", soils: ["Loamy", "Clay"], water: ["Medium", "High"], phRange: [6, 7.5], tempRange: [10, 25], rainRange: [400, 1100], npkIdeal: { n: 120, p: 60, k: 40 }, yieldPerAcre: 18, marketPricePerQuintal: 2300, costPerAcre: 22000, waterDependence: 0.6 },
+  { name: "Groundnut", emoji: "🥜", soils: ["Sandy", "Loamy"], water: ["Low", "Medium"], phRange: [6, 7.5], tempRange: [20, 32], rainRange: [400, 900], npkIdeal: { n: 25, p: 50, k: 75 }, yieldPerAcre: 9, marketPricePerQuintal: 6200, costPerAcre: 24000, waterDependence: 0.3 },
+  { name: "Cotton", emoji: "☁️", soils: ["Loamy", "Clay"], water: ["Medium"], phRange: [6, 8], tempRange: [21, 35], rainRange: [500, 1100], npkIdeal: { n: 100, p: 50, k: 50 }, yieldPerAcre: 7, marketPricePerQuintal: 7000, costPerAcre: 32000, waterDependence: 0.55 },
+  { name: "Maize", emoji: "🌽", soils: ["Loamy", "Sandy"], water: ["Medium"], phRange: [5.5, 7.5], tempRange: [18, 32], rainRange: [500, 1200], npkIdeal: { n: 120, p: 60, k: 40 }, yieldPerAcre: 24, marketPricePerQuintal: 2000, costPerAcre: 20000, waterDependence: 0.5 },
+  { name: "Sugarcane", emoji: "🎋", soils: ["Loamy", "Clay"], water: ["High"], phRange: [6, 7.5], tempRange: [20, 35], rainRange: [1000, 2000], npkIdeal: { n: 150, p: 60, k: 60 }, yieldPerAcre: 350, marketPricePerQuintal: 320, costPerAcre: 60000, waterDependence: 0.95 },
+  { name: "Pulses", emoji: "🫘", soils: ["Loamy", "Sandy", "Clay"], water: ["Low", "Medium"], phRange: [6, 7.5], tempRange: [18, 30], rainRange: [400, 900], npkIdeal: { n: 20, p: 40, k: 20 }, yieldPerAcre: 8, marketPricePerQuintal: 6500, costPerAcre: 18000, waterDependence: 0.25 },
+  { name: "Millet", emoji: "🌾", soils: ["Sandy", "Loamy"], water: ["Low"], phRange: [5, 8], tempRange: [25, 35], rainRange: [300, 700], npkIdeal: { n: 40, p: 20, k: 20 }, yieldPerAcre: 10, marketPricePerQuintal: 2400, costPerAcre: 12000, waterDependence: 0.2 },
+  { name: "Soybean", emoji: "🌱", soils: ["Loamy", "Clay"], water: ["Medium"], phRange: [6, 7.5], tempRange: [20, 30], rainRange: [600, 1200], npkIdeal: { n: 30, p: 60, k: 40 }, yieldPerAcre: 12, marketPricePerQuintal: 4500, costPerAcre: 18000, waterDependence: 0.45 },
+  { name: "Tomato", emoji: "🍅", soils: ["Loamy", "Sandy"], water: ["Medium", "High"], phRange: [6, 7], tempRange: [18, 30], rainRange: [500, 1200], npkIdeal: { n: 120, p: 80, k: 100 }, yieldPerAcre: 180, marketPricePerQuintal: 1500, costPerAcre: 55000, waterDependence: 0.7 },
+];
+
+export interface CropResult {
+  name: string;
+  emoji: string;
+  suitability: number;       // 0-100
+  profit: number;            // ₹/acre
+  revenue: number;
+  cost: number;
+  risk: RiskLevel;
+  reason: string;
+}
+
+const inRange = (v: number, [lo, hi]: [number, number]) =>
+  v >= lo && v <= hi ? 1 : Math.max(0, 1 - Math.min(Math.abs(v - lo), Math.abs(v - hi)) / ((hi - lo) || 1));
+
+const npkScore = (input: LandInput, ideal: { n: number; p: number; k: number }) => {
+  const diff = (a: number, b: number) => 1 - Math.min(1, Math.abs(a - b) / Math.max(b, 1));
+  return (diff(input.nitrogen, ideal.n) + diff(input.phosphorus, ideal.p) + diff(input.potassium, ideal.k)) / 3;
+};
+
+export function recommendCrops(input: LandInput): CropResult[] {
+  return CROPS.map((c) => {
+    const soilOk = c.soils.includes(input.soilType) ? 1 : 0.35;
+    const waterOk = c.water.includes(input.water) ? 1 : 0.4;
+    const phOk = inRange(input.ph, c.phRange);
+    const tempOk = inRange(input.temperature, c.tempRange);
+    const rainOk = inRange(input.rainfall, c.rainRange);
+    const npk = npkScore(input, c.npkIdeal);
+
+    const suitability = Math.round(
+      (soilOk * 0.18 + waterOk * 0.18 + phOk * 0.16 + tempOk * 0.16 + rainOk * 0.16 + npk * 0.16) * 100
+    );
+
+    // Profit scales slightly with suitability (yield drops on bad land)
+    const yieldFactor = 0.5 + (suitability / 100) * 0.6;
+    const revenue = c.yieldPerAcre * yieldFactor * c.marketPricePerQuintal;
+    const profit = Math.round(revenue - c.costPerAcre);
+
+    // Risk
+    let riskScore = 0;
+    if (input.water === "Low" && c.waterDependence > 0.6) riskScore += 2;
+    if (input.water === "Medium" && c.waterDependence > 0.8) riskScore += 1;
+    if (input.rainfall < c.rainRange[0] * 0.7 || input.rainfall > c.rainRange[1] * 1.3) riskScore += 1;
+    if (suitability < 55) riskScore += 1;
+    const risk: RiskLevel = riskScore >= 3 ? "High" : riskScore >= 1 ? "Medium" : "Low";
+
+    // Reason
+    const reasons: string[] = [];
+    if (soilOk === 1) reasons.push(`thrives in ${input.soilType.toLowerCase()} soil`);
+    if (waterOk === 1) reasons.push(`matches ${input.water.toLowerCase()} water availability`);
+    if (phOk > 0.85) reasons.push(`pH ${input.ph} is optimal`);
+    if (tempOk > 0.85) reasons.push(`temperature ${input.temperature}°C is ideal`);
+    if (rainOk > 0.85) reasons.push(`rainfall ${input.rainfall}mm fits requirement`);
+    if (reasons.length === 0) reasons.push("conditions are partially suitable");
+    const reason = `${c.name} ${reasons.slice(0, 3).join(", ")}.`;
+
+    return {
+      name: c.name,
+      emoji: c.emoji,
+      suitability,
+      profit,
+      revenue: Math.round(revenue),
+      cost: c.costPerAcre,
+      risk,
+      reason,
+    };
+  })
+    // Composite ranking: suitability + profit + risk
+    .sort((a, b) => {
+      const riskW = { Low: 1, Medium: 0.85, High: 0.65 } as const;
+      const score = (r: CropResult) =>
+        r.suitability * 0.5 + (r.profit / 1000) * 0.5 * riskW[r.risk] * 1;
+      return score(b) - score(a);
+    });
+}
+
+export interface MixedCrop {
+  primary: CropResult;
+  secondary: CropResult;
+  primaryShare: number; // %
+  rationale: string;
+}
+
+export function suggestMixedCropping(results: CropResult[]): MixedCrop | null {
+  if (results.length < 2) return null;
+  const top = results[0];
+  // Find a complementary crop: different risk profile or lower water need
+  const complement =
+    results.slice(1).find((r) => r.risk === "Low" && r.name !== top.name) ?? results[1];
+  const primaryShare = top.suitability >= complement.suitability + 15 ? 65 : 55;
+  return {
+    primary: top,
+    secondary: complement,
+    primaryShare,
+    rationale: `Combine ${top.name} (${primaryShare}%) with ${complement.name} (${100 - primaryShare}%) to balance profit with risk diversification and improve soil nutrient cycling.`,
+  };
+}
+
+export const formatINR = (n: number) =>
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
