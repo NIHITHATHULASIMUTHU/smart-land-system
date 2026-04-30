@@ -27,9 +27,34 @@ const defaults: LandInput = {
 
 export const LandForm = ({ onAnalyze, loading }: Props) => {
   const [data, setData] = useState<LandInput>(defaults);
+  const [locating, setLocating] = useState(false);
 
   const update = <K extends keyof LandInput>(key: K, value: LandInput[K]) =>
     setData((d) => ({ ...d, [key]: value }));
+
+  const setLocation = (loc: LandLocation) => update("location", loc);
+
+  const useGps = () => {
+    if (!("geolocation" in navigator)) {
+      toast.error("GPS is not available on this device");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = +pos.coords.latitude.toFixed(4);
+        const lon = +pos.coords.longitude.toFixed(4);
+        setLocation({ label: `${lat}°, ${lon}°`, source: "gps", lat, lon });
+        toast.success("Location captured from GPS");
+        setLocating(false);
+      },
+      (err) => {
+        toast.error(err.message || "Could not access your location");
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  };
 
   const numField = (key: keyof LandInput, label: string, suffix?: string, step = "1") => (
     <div className="space-y-2">
