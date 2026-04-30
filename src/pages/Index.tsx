@@ -3,19 +3,20 @@ import { LandForm } from "@/components/LandForm";
 import { CropCard } from "@/components/CropCard";
 import { ProfitChart } from "@/components/ProfitChart";
 import { MixedCroppingCard } from "@/components/MixedCroppingCard";
-import { recommendCrops, suggestMixedCropping, type LandInput, type CropResult } from "@/lib/cropEngine";
-import { Leaf, Brain, BarChart3 } from "lucide-react";
+import { recommendCrops, suggestMixedCropping, type LandInput, type CropResult, type LandLocation } from "@/lib/cropEngine";
+import { Leaf, Brain, BarChart3, MapPin, Crosshair } from "lucide-react";
 import heroImg from "@/assets/hero-fields.jpg";
 
 const Index = () => {
   const [results, setResults] = useState<CropResult[] | null>(null);
+  const [analyzedLocation, setAnalyzedLocation] = useState<LandLocation | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleAnalyze = (input: LandInput) => {
     setLoading(true);
-    // small artificial delay for the AI feel
     setTimeout(() => {
       setResults(recommendCrops(input));
+      setAnalyzedLocation(input.location);
       setLoading(false);
       setTimeout(() => {
         document.getElementById("results")?.scrollIntoView({ behavior: "smooth" });
@@ -86,10 +87,25 @@ const Index = () => {
             ) : (
               <div className="space-y-6">
                 <div>
-                  <div className="flex items-baseline justify-between mb-4">
+                  <div className="flex items-baseline justify-between mb-2">
                     <h2 className="font-display text-3xl font-semibold text-foreground">Top recommendations</h2>
                     <span className="text-sm text-muted-foreground">{results.length} crops analyzed</span>
                   </div>
+                  {analyzedLocation && (
+                    <div className="flex items-center gap-1.5 mb-4 text-sm text-muted-foreground">
+                      {analyzedLocation.source === "gps" ? (
+                        <Crosshair className="h-3.5 w-3.5 text-primary" />
+                      ) : (
+                        <MapPin className="h-3.5 w-3.5 text-primary" />
+                      )}
+                      <span>
+                        {analyzedLocation.label}
+                        <span className="ml-1.5 text-xs opacity-70">
+                          ({analyzedLocation.source === "gps" ? "GPS" : "manual"})
+                        </span>
+                      </span>
+                    </div>
+                  )}
                   <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
                     {top3.map((c, i) => (
                       <CropCard key={c.name} crop={c} rank={i + 1} isBest={i === 0} />
