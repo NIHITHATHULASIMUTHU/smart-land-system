@@ -5,7 +5,15 @@ export type SoilType = "Sandy" | "Clay" | "Loamy";
 export type WaterLevel = "Low" | "Medium" | "High";
 export type RiskLevel = "Low" | "Medium" | "High";
 
+export interface LandLocation {
+  label: string;          // human-readable place ("My Field" / "Nashik, MH" / "19.123, 72.456")
+  source: "gps" | "manual";
+  lat?: number;
+  lon?: number;
+}
+
 export interface LandInput {
+  location: LandLocation;
   soilType: SoilType;
   nitrogen: number;      // kg/ha
   phosphorus: number;    // kg/ha
