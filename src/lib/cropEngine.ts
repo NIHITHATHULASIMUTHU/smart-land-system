@@ -22,15 +22,19 @@ export interface WeatherForecast {
 
 export interface LandInput {
   location: LandLocation;
+  plotType: PlotType;
+  areaAcres: number;     // size of the land in acres
   soilType: SoilType;
-  nitrogen: number;      // kg/ha
+  nitrogen: number;      // kg/ha (auto-inferred from location)
   phosphorus: number;    // kg/ha
   potassium: number;     // kg/ha
   ph: number;
   water: WaterLevel;
-  temperature: number;   // °C  (current / sowing-time)
-  rainfall: number;      // mm  (annual or seasonal baseline supplied by user)
-  weather?: WeatherForecast;  // live forecast, used when present
+  temperature: number;   // °C
+  rainfall: number;      // mm
+  weather?: WeatherForecast;
+  soilRegion?: string;   // human label of the inferred soil region
+  organicCarbonPct?: number;
 }
 
 interface CropProfile {
