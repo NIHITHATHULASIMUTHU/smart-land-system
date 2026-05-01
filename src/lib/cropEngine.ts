@@ -176,7 +176,7 @@ function recommendTerraceCrops(input: LandInput): CropResult[] {
       harvestRevenue,
       harvestProfit,
       priceChangePct,
-      priceUnit: "kg",
+      priceUnit: "kg" as const,
       profitLabel: "for your terrace garden",
     };
   })
@@ -305,7 +305,7 @@ export function recommendCrops(input: LandInput): CropResult[] {
       harvestRevenue,
       harvestProfit,
       priceChangePct,
-      priceUnit: "qtl",
+      priceUnit: "qtl" as const,
       profitLabel: "/acre at harvest",
     };
   })
