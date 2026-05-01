@@ -23,7 +23,8 @@ export interface WeatherForecast {
 export interface LandInput {
   location: LandLocation;
   plotType: PlotType;
-  areaAcres: number;     // size of the land in acres
+  areaAcres: number;     // size of the land in acres (for Field) — for Terrace this stores area in *square feet* converted via areaUnit
+  areaUnit?: "acre" | "sqft"; // unit user provided the area in
   soilType: SoilType;
   nitrogen: number;      // kg/ha (auto-inferred from location)
   phosphorus: number;    // kg/ha
