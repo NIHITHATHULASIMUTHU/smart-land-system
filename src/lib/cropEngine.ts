@@ -4,6 +4,7 @@
 export type SoilType = "Sandy" | "Clay" | "Loamy";
 export type WaterLevel = "Low" | "Medium" | "High";
 export type RiskLevel = "Low" | "Medium" | "High";
+export type PlotType = "Field" | "Terrace";
 
 export interface LandLocation {
   label: string;          // human-readable place ("My Field" / "Nashik, MH" / "19.123, 72.456")
@@ -21,15 +22,19 @@ export interface WeatherForecast {
 
 export interface LandInput {
   location: LandLocation;
+  plotType: PlotType;
+  areaAcres: number;     // size of the land in acres
   soilType: SoilType;
-  nitrogen: number;      // kg/ha
+  nitrogen: number;      // kg/ha (auto-inferred from location)
   phosphorus: number;    // kg/ha
   potassium: number;     // kg/ha
   ph: number;
   water: WaterLevel;
-  temperature: number;   // °C  (current / sowing-time)
-  rainfall: number;      // mm  (annual or seasonal baseline supplied by user)
-  weather?: WeatherForecast;  // live forecast, used when present
+  temperature: number;   // °C
+  rainfall: number;      // mm
+  weather?: WeatherForecast;
+  soilRegion?: string;   // human label of the inferred soil region
+  organicCarbonPct?: number;
 }
 
 interface CropProfile {
@@ -148,6 +153,8 @@ export function recommendCrops(input: LandInput): CropResult[] {
     if (effRain < c.rainRange[0] * 0.7 || effRain > c.rainRange[1] * 1.3) riskScore += 1;
     if (suitability < 55) riskScore += 1;
     if (c.priceVolatility >= 0.12) riskScore += 1;
+    // Terrace plots: penalize bulky/heavy-water crops (sugarcane, rice, cotton)
+    if (input.plotType === "Terrace" && (c.waterDependence > 0.85 || c.yieldPerAcre > 100)) riskScore += 2;
     const risk: RiskLevel = riskScore >= 3 ? "High" : riskScore >= 1 ? "Medium" : "Low";
 
     const reasons: string[] = [];
@@ -178,11 +185,11 @@ export function recommendCrops(input: LandInput): CropResult[] {
       priceChangePct,
     };
   })
-    // Rank by suitability + HARVEST profit + risk
+    // Rank: LOW RISK FIRST, then by suitability + harvest profit.
     .sort((a, b) => {
-      const riskW = { Low: 1, Medium: 0.85, High: 0.65 } as const;
-      const score = (r: CropResult) =>
-        r.suitability * 0.5 + (r.harvestProfit / 1000) * 0.5 * riskW[r.risk];
+      const riskOrder = { Low: 0, Medium: 1, High: 2 } as const;
+      if (riskOrder[a.risk] !== riskOrder[b.risk]) return riskOrder[a.risk] - riskOrder[b.risk];
+      const score = (r: CropResult) => r.suitability * 0.5 + (r.harvestProfit / 1000) * 0.5;
       return score(b) - score(a);
     });
 }
