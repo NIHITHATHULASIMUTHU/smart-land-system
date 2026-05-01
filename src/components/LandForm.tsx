@@ -19,6 +19,7 @@ const defaults: LandInput = {
   location: { label: "", source: "manual" },
   plotType: "Field",
   areaAcres: 1,
+  areaUnit: "acre",
   soilType: "Loamy",
   nitrogen: 80,
   phosphorus: 45,
