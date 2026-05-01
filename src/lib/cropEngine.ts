@@ -72,6 +72,122 @@ const CROPS: CropProfile[] = [
   { name: "Tomato",    emoji: "🍅", soils: ["Loamy", "Sandy"],         water: ["Medium", "High"],  phRange: [6, 7],     tempRange: [18, 30], rainRange: [500, 1200],  npkIdeal: { n: 120, p: 80, k: 100 },yieldPerAcre: 180, marketPricePerQuintal: 1500, costPerAcre: 55000, waterDependence: 0.7,  growthDays: 90,  harvestPriceTrend: 0.10,  priceVolatility: 0.18 },
 ];
 
+// ---- Home terrace garden catalog ----
+// Vegetables, greens & herbs suited for rooftops/balconies in containers/grow-bags.
+// Economics are expressed per square-foot of growing area.
+interface TerraceProfile {
+  name: string;
+  emoji: string;
+  category: "Leafy" | "Vegetable" | "Herb" | "Fruit";
+  phRange: [number, number];
+  tempRange: [number, number];
+  yieldKgPerSqft: number;       // edible yield per growing cycle
+  marketPricePerKg: number;     // ₹/kg (retail)
+  costPerSqft: number;          // soil + seed + container amortized
+  growthDays: number;
+  waterNeed: WaterLevel;
+  minSqft: number;              // minimum sensible area to grow
+  // Recurring harvests within window (e.g. spinach can be cut multiple times)
+  cyclesPerSeason: number;
+  harvestPriceTrend: number;
+  priceVolatility: number;
+  note: string;
+}
+
+const TERRACE_CROPS: TerraceProfile[] = [
+  { name: "Spinach (Palak)", emoji: "🥬", category: "Leafy",     phRange: [6, 7.5], tempRange: [10, 28], yieldKgPerSqft: 0.6, marketPricePerKg: 40,  costPerSqft: 25, growthDays: 35,  waterNeed: "Medium", minSqft: 4,   cyclesPerSeason: 3, harvestPriceTrend: 0.04, priceVolatility: 0.10, note: "Cut-and-come-again; 3 harvests per season." },
+  { name: "Methi (Fenugreek)", emoji: "🌿", category: "Leafy",   phRange: [6, 7.5], tempRange: [10, 30], yieldKgPerSqft: 0.4, marketPricePerKg: 50,  costPerSqft: 20, growthDays: 30,  waterNeed: "Low",    minSqft: 2,   cyclesPerSeason: 3, harvestPriceTrend: 0.03, priceVolatility: 0.08, note: "Very fast — ready in 30 days." },
+  { name: "Coriander",      emoji: "🌱", category: "Herb",       phRange: [6, 7.5], tempRange: [15, 30], yieldKgPerSqft: 0.3, marketPricePerKg: 80,  costPerSqft: 18, growthDays: 30,  waterNeed: "Medium", minSqft: 1,   cyclesPerSeason: 3, harvestPriceTrend: 0.05, priceVolatility: 0.15, note: "Easiest herb for beginners." },
+  { name: "Mint",           emoji: "🍃", category: "Herb",       phRange: [6, 7.5], tempRange: [15, 32], yieldKgPerSqft: 0.5, marketPricePerKg: 100, costPerSqft: 30, growthDays: 60,  waterNeed: "Medium", minSqft: 1,   cyclesPerSeason: 4, harvestPriceTrend: 0.02, priceVolatility: 0.10, note: "Perennial, harvest year-round." },
+  { name: "Tomato (cherry)", emoji: "🍅", category: "Vegetable", phRange: [6, 7],   tempRange: [18, 32], yieldKgPerSqft: 1.2, marketPricePerKg: 60,  costPerSqft: 60, growthDays: 80,  waterNeed: "Medium", minSqft: 6,   cyclesPerSeason: 1, harvestPriceTrend: 0.08, priceVolatility: 0.18, note: "High yield per pot in sunny rooftops." },
+  { name: "Chilli",         emoji: "🌶️", category: "Vegetable", phRange: [6, 7.5], tempRange: [20, 35], yieldKgPerSqft: 0.5, marketPricePerKg: 80,  costPerSqft: 40, growthDays: 90,  waterNeed: "Medium", minSqft: 4,   cyclesPerSeason: 2, harvestPriceTrend: 0.06, priceVolatility: 0.12, note: "Bears for months once mature." },
+  { name: "Brinjal (Eggplant)", emoji: "🍆", category: "Vegetable", phRange: [6, 7.5], tempRange: [20, 32], yieldKgPerSqft: 1.0, marketPricePerKg: 40, costPerSqft: 55, growthDays: 90,  waterNeed: "Medium", minSqft: 9,   cyclesPerSeason: 1, harvestPriceTrend: 0.03, priceVolatility: 0.10, note: "Needs a deep grow-bag (≥18 in)." },
+  { name: "Okra (Lady Finger)", emoji: "🌶", category: "Vegetable", phRange: [6, 7.5], tempRange: [22, 35], yieldKgPerSqft: 0.7, marketPricePerKg: 50, costPerSqft: 35, growthDays: 65,  waterNeed: "Medium", minSqft: 6,   cyclesPerSeason: 1, harvestPriceTrend: 0.04, priceVolatility: 0.10, note: "Tolerates heat very well." },
+  { name: "Bottle Gourd",   emoji: "🥒", category: "Vegetable",  phRange: [6, 7.5], tempRange: [22, 35], yieldKgPerSqft: 1.5, marketPricePerKg: 30,  costPerSqft: 45, growthDays: 90,  waterNeed: "High",   minSqft: 16,  cyclesPerSeason: 1, harvestPriceTrend: 0.02, priceVolatility: 0.08, note: "Needs a trellis & ≥16 sq ft." },
+  { name: "Lettuce",        emoji: "🥗", category: "Leafy",      phRange: [6, 7],   tempRange: [10, 24], yieldKgPerSqft: 0.5, marketPricePerKg: 120, costPerSqft: 30, growthDays: 45,  waterNeed: "Medium", minSqft: 2,   cyclesPerSeason: 2, harvestPriceTrend: 0.05, priceVolatility: 0.12, note: "Premium pricing in cities." },
+  { name: "Microgreens",    emoji: "🌱", category: "Leafy",      phRange: [6, 7.5], tempRange: [15, 30], yieldKgPerSqft: 0.3, marketPricePerKg: 600, costPerSqft: 50, growthDays: 14,  waterNeed: "Low",    minSqft: 1,   cyclesPerSeason: 8, harvestPriceTrend: 0.02, priceVolatility: 0.08, note: "Highest ₹/sqft — ready in 2 weeks." },
+  { name: "Curry Leaves",   emoji: "🌿", category: "Herb",       phRange: [6, 8],   tempRange: [20, 38], yieldKgPerSqft: 0.4, marketPricePerKg: 200, costPerSqft: 35, growthDays: 180, waterNeed: "Low",    minSqft: 2,   cyclesPerSeason: 1, harvestPriceTrend: 0.01, priceVolatility: 0.05, note: "One plant supplies a kitchen for years." },
+];
+
+const SQFT_PER_ACRE = 43560;
+
+function recommendTerraceCrops(input: LandInput): CropResult[] {
+  const today = new Date();
+  const wx = input.weather;
+  const sqft = (input.areaUnit === "sqft")
+    ? input.areaAcres // stored as sqft when unit is sqft
+    : input.areaAcres * SQFT_PER_ACRE;
+
+  return TERRACE_CROPS.map((c) => {
+    const effTemp = wx ? (wx.currentTempC * 0.4 + wx.seasonalAvgTempC * 0.6) : input.temperature;
+    const phOk = inRange(input.ph, c.phRange);
+    const tempOk = inRange(effTemp, c.tempRange);
+    const waterOk = c.waterNeed === input.water ? 1 : (c.waterNeed === "Low" ? 0.85 : 0.7);
+    const areaOk = sqft >= c.minSqft ? 1 : Math.max(0.2, sqft / c.minSqft);
+
+    const suitability = Math.round(
+      (phOk * 0.20 + tempOk * 0.30 + waterOk * 0.20 + areaOk * 0.30) * 100
+    );
+
+    // Usable growing area = 80% of terrace (paths, planters, sunlight gaps)
+    const usableSqft = Math.max(c.minSqft, sqft * 0.8);
+    const yieldFactor = 0.6 + (suitability / 100) * 0.5;
+    const totalKg = c.yieldKgPerSqft * usableSqft * yieldFactor * c.cyclesPerSeason;
+    const revenue = totalKg * c.marketPricePerKg;
+    const totalCost = c.costPerSqft * usableSqft;
+    const profit = Math.round(revenue - totalCost);
+
+    const trend = c.harvestPriceTrend;
+    const forecastPrice = Math.round(c.marketPricePerKg * (1 + trend));
+    const priceLow = Math.round(forecastPrice * (1 - c.priceVolatility));
+    const priceHigh = Math.round(forecastPrice * (1 + c.priceVolatility));
+    const harvestRevenue = Math.round(totalKg * forecastPrice);
+    const harvestProfit = harvestRevenue - totalCost;
+    const priceChangePct = Math.round(trend * 1000) / 10;
+    const harvestDate = addDays(today, c.growthDays).toISOString();
+
+    let riskScore = 0;
+    if (sqft < c.minSqft) riskScore += 2;
+    if (c.priceVolatility >= 0.15) riskScore += 1;
+    if (suitability < 60) riskScore += 1;
+    if (c.waterNeed === "High" && input.water === "Low") riskScore += 2;
+    const risk: RiskLevel = riskScore >= 3 ? "High" : riskScore >= 1 ? "Medium" : "Low";
+
+    const reasons: string[] = [];
+    reasons.push(`${c.category.toLowerCase()} crop for ${Math.round(usableSqft)} sq ft of usable terrace space`);
+    if (tempOk > 0.85) reasons.push(`${Math.round(effTemp)}°C is ideal`);
+    if (sqft < c.minSqft) reasons.push(`needs ≥${c.minSqft} sq ft (you have ${Math.round(sqft)})`);
+    reasons.push(c.note);
+
+    return {
+      name: c.name,
+      emoji: c.emoji,
+      suitability,
+      profit,
+      revenue: Math.round(revenue),
+      cost: Math.round(totalCost),
+      risk,
+      reason: reasons.slice(0, 3).join(" · "),
+      growthDays: c.growthDays,
+      harvestDate,
+      forecastPricePerQuintal: forecastPrice, // here it's ₹/kg — UI labels handle units
+      priceLow,
+      priceHigh,
+      harvestRevenue,
+      harvestProfit,
+      priceChangePct,
+    };
+  })
+    .filter((r) => r.suitability > 25)
+    .sort((a, b) => {
+      const riskOrder = { Low: 0, Medium: 1, High: 2 } as const;
+      if (riskOrder[a.risk] !== riskOrder[b.risk]) return riskOrder[a.risk] - riskOrder[b.risk];
+      const score = (r: CropResult) => r.suitability * 0.5 + (r.harvestProfit / 500) * 0.5;
+      return score(b) - score(a);
+    });
+}
+
+
 export interface CropResult {
   name: string;
   emoji: string;
