@@ -153,6 +153,8 @@ export function recommendCrops(input: LandInput): CropResult[] {
     if (effRain < c.rainRange[0] * 0.7 || effRain > c.rainRange[1] * 1.3) riskScore += 1;
     if (suitability < 55) riskScore += 1;
     if (c.priceVolatility >= 0.12) riskScore += 1;
+    // Terrace plots: penalize bulky/heavy-water crops (sugarcane, rice, cotton)
+    if (input.plotType === "Terrace" && (c.waterDependence > 0.85 || c.yieldPerAcre > 100)) riskScore += 2;
     const risk: RiskLevel = riskScore >= 3 ? "High" : riskScore >= 1 ? "Medium" : "Low";
 
     const reasons: string[] = [];
