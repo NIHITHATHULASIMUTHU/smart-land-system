@@ -4,6 +4,7 @@
 export type SoilType = "Sandy" | "Clay" | "Loamy";
 export type WaterLevel = "Low" | "Medium" | "High";
 export type RiskLevel = "Low" | "Medium" | "High";
+export type PlotType = "Field" | "Terrace";
 
 export interface LandLocation {
   label: string;          // human-readable place ("My Field" / "Nashik, MH" / "19.123, 72.456")
