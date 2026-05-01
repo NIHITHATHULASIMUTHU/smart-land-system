@@ -183,11 +183,11 @@ export function recommendCrops(input: LandInput): CropResult[] {
       priceChangePct,
     };
   })
-    // Rank by suitability + HARVEST profit + risk
+    // Rank: LOW RISK FIRST, then by suitability + harvest profit.
     .sort((a, b) => {
-      const riskW = { Low: 1, Medium: 0.85, High: 0.65 } as const;
-      const score = (r: CropResult) =>
-        r.suitability * 0.5 + (r.harvestProfit / 1000) * 0.5 * riskW[r.risk];
+      const riskOrder = { Low: 0, Medium: 1, High: 2 } as const;
+      if (riskOrder[a.risk] !== riskOrder[b.risk]) return riskOrder[a.risk] - riskOrder[b.risk];
+      const score = (r: CropResult) => r.suitability * 0.5 + (r.harvestProfit / 1000) * 0.5;
       return score(b) - score(a);
     });
 }
