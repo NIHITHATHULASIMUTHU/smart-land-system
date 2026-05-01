@@ -176,6 +176,8 @@ function recommendTerraceCrops(input: LandInput): CropResult[] {
       harvestRevenue,
       harvestProfit,
       priceChangePct,
+      priceUnit: "kg",
+      profitLabel: "for your terrace garden",
     };
   })
     .filter((r) => r.suitability > 25)
@@ -303,6 +305,8 @@ export function recommendCrops(input: LandInput): CropResult[] {
       harvestRevenue,
       harvestProfit,
       priceChangePct,
+      priceUnit: "qtl",
+      profitLabel: "/acre at harvest",
     };
   })
     // Rank: LOW RISK FIRST, then by suitability + harvest profit.
