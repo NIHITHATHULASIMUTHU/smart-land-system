@@ -206,6 +206,8 @@ export interface CropResult {
   harvestRevenue: number;
   harvestProfit: number;
   priceChangePct: number;
+  priceUnit?: "qtl" | "kg";
+  profitLabel?: string; // e.g. "/acre" or "for your terrace"
 }
 
 const inRange = (v: number, [lo, hi]: [number, number]) =>
