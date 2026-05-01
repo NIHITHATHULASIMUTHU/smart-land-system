@@ -223,6 +223,7 @@ const addDays = (d: Date, days: number) => {
 };
 
 export function recommendCrops(input: LandInput): CropResult[] {
+  if (input.plotType === "Terrace") return recommendTerraceCrops(input);
   const today = new Date();
   const wx = input.weather;
 
