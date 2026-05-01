@@ -19,6 +19,7 @@ const defaults: LandInput = {
   location: { label: "", source: "manual" },
   plotType: "Field",
   areaAcres: 1,
+  areaUnit: "acre",
   soilType: "Loamy",
   nitrogen: 80,
   phosphorus: 45,
@@ -231,38 +232,61 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
           )}
         </div>
 
-        {/* Step 2: Plot type */}
         <div className="space-y-2">
           <Label className="text-sm font-medium flex items-center gap-1.5">
             <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">2</span>
             Plot Type
           </Label>
-          <Select value={data.plotType} onValueChange={(v) => update("plotType", v as PlotType)}>
+          <Select
+            value={data.plotType}
+            onValueChange={(v) => {
+              const pt = v as PlotType;
+              setData((d) => ({
+                ...d,
+                plotType: pt,
+                areaUnit: pt === "Terrace" ? "sqft" : "acre",
+                areaAcres: pt === "Terrace" ? 100 : 1, // 100 sqft default for terrace
+              }));
+            }}
+          >
             <SelectTrigger className="bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="Field">
-                <span className="flex items-center gap-2"><Wheat className="h-3.5 w-3.5" /> Field (open land)</span>
+                <span className="flex items-center gap-2"><Wheat className="h-3.5 w-3.5" /> Field (open farmland)</span>
               </SelectItem>
               <SelectItem value="Terrace">
-                <span className="flex items-center gap-2"><Mountain className="h-3.5 w-3.5" /> Terrace / step farm</span>
+                <span className="flex items-center gap-2"><Mountain className="h-3.5 w-3.5" /> Home terrace garden</span>
               </SelectItem>
             </SelectContent>
           </Select>
+          {data.plotType === "Terrace" && (
+            <p className="text-[11px] text-muted-foreground">
+              🏠 Rooftop / balcony · we'll suggest vegetables, greens & herbs.
+            </p>
+          )}
         </div>
 
         <div className="space-y-2">
           <Label htmlFor="areaAcres" className="text-sm font-medium">
-            Area <span className="text-muted-foreground font-normal">(acres)</span>
+            Area{" "}
+            <span className="text-muted-foreground font-normal">
+              ({data.plotType === "Terrace" ? "sq ft" : "acres"})
+            </span>
           </Label>
           <Input
             id="areaAcres"
             type="number"
-            min="0.05"
-            step="0.05"
+            min={data.plotType === "Terrace" ? "1" : "0.05"}
+            step={data.plotType === "Terrace" ? "1" : "0.05"}
             value={data.areaAcres}
             onChange={(e) => update("areaAcres", Number(e.target.value))}
             className="bg-background"
           />
+          {data.plotType === "Terrace" && (
+            <p className="text-[11px] text-muted-foreground">
+              Tip: a small balcony ≈ 30 sq ft, a typical terrace ≈ 200–600 sq ft.
+            </p>
+          )}
         </div>
 
         <div className="space-y-2 sm:col-span-2">

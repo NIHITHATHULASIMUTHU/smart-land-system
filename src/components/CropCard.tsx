@@ -74,7 +74,7 @@ export const CropCard = ({ crop, rank, isBest }: Props) => {
             {formatINR(crop.harvestProfit)}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5">
-            projected profit / acre at harvest
+            projected profit {crop.profitLabel ?? "/ acre at harvest"}
           </div>
           <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-primary/15 text-[11px]">
             <div className="flex items-center gap-1.5 text-muted-foreground">
@@ -83,7 +83,7 @@ export const CropCard = ({ crop, rank, isBest }: Props) => {
             </div>
             <div className="flex items-center gap-1.5 text-muted-foreground justify-end">
               <LineChart className="h-3.5 w-3.5" />
-              <span>₹{crop.priceLow}–{crop.priceHigh}/qtl</span>
+              <span>₹{crop.priceLow}–{crop.priceHigh}/{crop.priceUnit ?? "qtl"}</span>
             </div>
           </div>
         </div>
