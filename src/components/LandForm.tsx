@@ -4,10 +4,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
-import { Sprout, Loader2, MapPin, Crosshair, CloudSun } from "lucide-react";
+import { Sprout, Loader2, MapPin, Crosshair, CloudSun, FlaskConical, Mountain, Wheat } from "lucide-react";
 import { toast } from "sonner";
-import type { LandInput, SoilType, WaterLevel, LandLocation, WeatherForecast } from "@/lib/cropEngine";
+import type { LandInput, WaterLevel, LandLocation, WeatherForecast, PlotType } from "@/lib/cropEngine";
 import { fetchWeather, geocodePlace, type WeatherSnapshot } from "@/lib/weather";
+import { inferSoilFromLocation, type InferredSoil } from "@/lib/soilInference";
 
 interface Props {
   onAnalyze: (input: LandInput) => void;
@@ -16,6 +17,8 @@ interface Props {
 
 const defaults: LandInput = {
   location: { label: "", source: "manual" },
+  plotType: "Field",
+  areaAcres: 1,
   soilType: "Loamy",
   nitrogen: 80,
   phosphorus: 45,
@@ -31,25 +34,43 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
   const [locating, setLocating] = useState(false);
   const [fetchingWx, setFetchingWx] = useState(false);
   const [wx, setWx] = useState<WeatherSnapshot | null>(null);
+  const [soil, setSoil] = useState<InferredSoil | null>(null);
 
   const update = <K extends keyof LandInput>(key: K, value: LandInput[K]) =>
     setData((d) => ({ ...d, [key]: value }));
 
   const setLocation = (loc: LandLocation) => update("location", loc);
 
+  const applyInferredSoil = (lat: number, lon: number, snap: WeatherSnapshot) => {
+    const inferred = inferSoilFromLocation({
+      lat,
+      lon,
+      seasonalRainfallMm: snap.seasonalRainfallMm,
+      seasonalAvgTempC: snap.seasonalAvgTempC,
+    });
+    setSoil(inferred);
+    setData((d) => ({
+      ...d,
+      soilType: inferred.soilType,
+      nitrogen: inferred.nitrogen,
+      phosphorus: inferred.phosphorus,
+      potassium: inferred.potassium,
+      ph: inferred.ph,
+      soilRegion: inferred.region,
+      organicCarbonPct: inferred.organicCarbonPct,
+    }));
+    toast.success(`Soil analyzed: ${inferred.soilType} · pH ${inferred.ph}`);
+  };
+
   const loadWeatherFor = async (lat: number, lon: number) => {
     setFetchingWx(true);
     try {
       const snap = await fetchWeather(lat, lon);
       setWx(snap);
-      // Auto-fill temperature & rainfall fields with live data
-      setData((d) => ({
-        ...d,
-        temperature: snap.currentTempC,
-        rainfall: snap.seasonalRainfallMm,
-      }));
+      setData((d) => ({ ...d, temperature: snap.currentTempC, rainfall: snap.seasonalRainfallMm }));
       toast.success(`Weather loaded · ${snap.currentTempC}°C, ~${snap.seasonalRainfallMm}mm projected`);
-    } catch (e) {
+      applyInferredSoil(lat, lon, snap);
+    } catch {
       toast.error("Could not load weather forecast");
     } finally {
       setFetchingWx(false);
@@ -101,22 +122,6 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
     }
   };
 
-  const numField = (key: keyof LandInput, label: string, suffix?: string, step = "1") => (
-    <div className="space-y-2">
-      <Label htmlFor={key} className="text-sm font-medium">
-        {label} {suffix && <span className="text-muted-foreground font-normal">({suffix})</span>}
-      </Label>
-      <Input
-        id={key}
-        type="number"
-        step={step}
-        value={data[key] as number}
-        onChange={(e) => update(key, Number(e.target.value) as never)}
-        className="bg-background"
-      />
-    </div>
-  );
-
   return (
     <Card className="p-6 md:p-8 shadow-card border-border/60 bg-gradient-card">
       <div className="flex items-center gap-3 mb-6">
@@ -125,7 +130,7 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
         </div>
         <div>
           <h2 className="font-display text-2xl font-semibold text-foreground">Analyze your land</h2>
-          <p className="text-sm text-muted-foreground">Enter soil, water and climate details</p>
+          <p className="text-sm text-muted-foreground">Location → AI infers soil & climate automatically</p>
         </div>
       </div>
 
@@ -134,6 +139,14 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
           e.preventDefault();
           if (!data.location.label.trim()) {
             toast.error("Please set a location (use GPS or enter manually)");
+            return;
+          }
+          if (!data.location.lat || !soil) {
+            toast.error("Wait for the location & soil analysis to finish");
+            return;
+          }
+          if (!data.areaAcres || data.areaAcres <= 0) {
+            toast.error("Enter a valid area");
             return;
           }
           const weather: WeatherForecast | undefined = wx
@@ -148,8 +161,10 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
         }}
         className="grid grid-cols-1 sm:grid-cols-2 gap-5"
       >
+        {/* Step 1: Location */}
         <div className="sm:col-span-2 space-y-2">
           <Label className="text-sm font-medium flex items-center gap-1.5">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">1</span>
             <MapPin className="h-3.5 w-3.5 text-primary" /> Field Location
           </Label>
           <div className="flex gap-2">
@@ -157,12 +172,7 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
               placeholder="City / village (e.g. Nashik)"
               value={data.location.label}
               onChange={(e) =>
-                setLocation({
-                  label: e.target.value,
-                  source: "manual",
-                  lat: undefined,
-                  lon: undefined,
-                })
+                setLocation({ label: e.target.value, source: "manual", lat: undefined, lon: undefined })
               }
               onBlur={() => {
                 if (data.location.source === "manual" && data.location.label.trim() && !data.location.lat) {
@@ -171,13 +181,7 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
               }}
               className="bg-background flex-1"
             />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={useGps}
-              disabled={locating || fetchingWx}
-              className="shrink-0"
-            >
+            <Button type="button" variant="outline" onClick={useGps} disabled={locating || fetchingWx} className="shrink-0">
               {locating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crosshair className="h-4 w-4" />}
               Use GPS
             </Button>
@@ -203,43 +207,83 @@ export const LandForm = ({ onAnalyze, loading }: Props) => {
               )}
             </div>
           )}
+
+          {soil && (
+            <div className="mt-2 rounded-lg border border-accent/30 bg-accent/5 p-3 text-xs">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                  <FlaskConical className="h-3.5 w-3.5 text-accent" />
+                  AI soil analysis
+                </div>
+                <span className="text-[10px] text-muted-foreground">{soil.confidence}% confidence</span>
+              </div>
+              <div className="text-foreground font-medium">{soil.soilType} soil · {soil.region}</div>
+              <div className="grid grid-cols-4 gap-2 mt-2 text-muted-foreground">
+                <div><span className="font-semibold text-foreground">{soil.nitrogen}</span><div>N kg/ha</div></div>
+                <div><span className="font-semibold text-foreground">{soil.phosphorus}</span><div>P kg/ha</div></div>
+                <div><span className="font-semibold text-foreground">{soil.potassium}</span><div>K kg/ha</div></div>
+                <div><span className="font-semibold text-foreground">{soil.ph}</span><div>pH</div></div>
+              </div>
+              <div className="text-[10px] text-muted-foreground mt-1.5">
+                Organic carbon ≈ {soil.organicCarbonPct}%
+              </div>
+            </div>
+          )}
         </div>
 
+        {/* Step 2: Plot type */}
         <div className="space-y-2">
-          <Label className="text-sm font-medium">Soil Type</Label>
-          <Select value={data.soilType} onValueChange={(v) => update("soilType", v as SoilType)}>
+          <Label className="text-sm font-medium flex items-center gap-1.5">
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary">2</span>
+            Plot Type
+          </Label>
+          <Select value={data.plotType} onValueChange={(v) => update("plotType", v as PlotType)}>
             <SelectTrigger className="bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="Sandy">Sandy</SelectItem>
-              <SelectItem value="Clay">Clay</SelectItem>
-              <SelectItem value="Loamy">Loamy</SelectItem>
+              <SelectItem value="Field">
+                <span className="flex items-center gap-2"><Wheat className="h-3.5 w-3.5" /> Field (open land)</span>
+              </SelectItem>
+              <SelectItem value="Terrace">
+                <span className="flex items-center gap-2"><Mountain className="h-3.5 w-3.5" /> Terrace / step farm</span>
+              </SelectItem>
             </SelectContent>
           </Select>
         </div>
 
         <div className="space-y-2">
+          <Label htmlFor="areaAcres" className="text-sm font-medium">
+            Area <span className="text-muted-foreground font-normal">(acres)</span>
+          </Label>
+          <Input
+            id="areaAcres"
+            type="number"
+            min="0.05"
+            step="0.05"
+            value={data.areaAcres}
+            onChange={(e) => update("areaAcres", Number(e.target.value))}
+            className="bg-background"
+          />
+        </div>
+
+        <div className="space-y-2 sm:col-span-2">
           <Label className="text-sm font-medium">Water Availability</Label>
           <Select value={data.water} onValueChange={(v) => update("water", v as WaterLevel)}>
             <SelectTrigger className="bg-background"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="Low">Low</SelectItem>
-              <SelectItem value="Medium">Medium</SelectItem>
-              <SelectItem value="High">High</SelectItem>
+              <SelectItem value="Low">Low — rain-fed only</SelectItem>
+              <SelectItem value="Medium">Medium — partial irrigation</SelectItem>
+              <SelectItem value="High">High — full irrigation</SelectItem>
             </SelectContent>
           </Select>
         </div>
-
-        {numField("nitrogen", "Nitrogen (N)", "kg/ha")}
-        {numField("phosphorus", "Phosphorus (P)", "kg/ha")}
-        {numField("potassium", "Potassium (K)", "kg/ha")}
-        {numField("ph", "Soil pH", "0–14", "0.1")}
-        {numField("temperature", "Temperature", "°C")}
-        {numField("rainfall", "Rainfall", "mm")}
 
         <div className="sm:col-span-2 pt-2">
           <Button type="submit" variant="hero" size="lg" className="w-full" disabled={loading || fetchingWx}>
             {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Analyzing…</> : "Get AI recommendations"}
           </Button>
+          <p className="text-[11px] text-muted-foreground text-center mt-2">
+            Lowest-risk crops are recommended first.
+          </p>
         </div>
       </form>
     </Card>
