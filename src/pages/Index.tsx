@@ -11,6 +11,7 @@ import heroImg from "@/assets/hero-fields.jpg";
 const Index = () => {
   const [results, setResults] = useState<CropResult[] | null>(null);
   const [analyzedLocation, setAnalyzedLocation] = useState<LandLocation | null>(null);
+  const [analyzedInput, setAnalyzedInput] = useState<LandInput | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleAnalyze = (input: LandInput) => {
@@ -18,6 +19,7 @@ const Index = () => {
     setTimeout(() => {
       setResults(recommendCrops(input));
       setAnalyzedLocation(input.location);
+      setAnalyzedInput(input);
       setLoading(false);
       setTimeout(() => {
         document.getElementById("results")?.scrollIntoView({ behavior: "smooth" });
