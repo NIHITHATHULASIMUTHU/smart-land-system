@@ -3,6 +3,7 @@ import { LandForm } from "@/components/LandForm";
 import { CropCard } from "@/components/CropCard";
 import { ProfitChart } from "@/components/ProfitChart";
 import { MixedCroppingCard } from "@/components/MixedCroppingCard";
+import { PlantationPlan } from "@/components/PlantationPlan";
 import { recommendCrops, suggestMixedCropping, type LandInput, type CropResult, type LandLocation } from "@/lib/cropEngine";
 import { Leaf, Brain, BarChart3, MapPin, Crosshair } from "lucide-react";
 import heroImg from "@/assets/hero-fields.jpg";
