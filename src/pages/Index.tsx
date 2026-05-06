@@ -3,6 +3,7 @@ import { LandForm } from "@/components/LandForm";
 import { CropCard } from "@/components/CropCard";
 import { ProfitChart } from "@/components/ProfitChart";
 import { MixedCroppingCard } from "@/components/MixedCroppingCard";
+import { PlantationPlan } from "@/components/PlantationPlan";
 import { recommendCrops, suggestMixedCropping, type LandInput, type CropResult, type LandLocation } from "@/lib/cropEngine";
 import { Leaf, Brain, BarChart3, MapPin, Crosshair } from "lucide-react";
 import heroImg from "@/assets/hero-fields.jpg";
@@ -10,6 +11,7 @@ import heroImg from "@/assets/hero-fields.jpg";
 const Index = () => {
   const [results, setResults] = useState<CropResult[] | null>(null);
   const [analyzedLocation, setAnalyzedLocation] = useState<LandLocation | null>(null);
+  const [analyzedInput, setAnalyzedInput] = useState<LandInput | null>(null);
   const [loading, setLoading] = useState(false);
 
   const handleAnalyze = (input: LandInput) => {
@@ -17,6 +19,7 @@ const Index = () => {
     setTimeout(() => {
       setResults(recommendCrops(input));
       setAnalyzedLocation(input.location);
+      setAnalyzedInput(input);
       setLoading(false);
       setTimeout(() => {
         document.getElementById("results")?.scrollIntoView({ behavior: "smooth" });
@@ -114,6 +117,10 @@ const Index = () => {
                 </div>
 
                 {mix && <MixedCroppingCard mix={mix} />}
+
+                {results[0] && analyzedInput && (
+                  <PlantationPlan crop={results[0]} input={analyzedInput} />
+                )}
 
                 <ProfitChart results={results} />
 
