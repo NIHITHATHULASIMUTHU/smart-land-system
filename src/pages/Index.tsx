@@ -118,6 +118,10 @@ const Index = () => {
 
                 {mix && <MixedCroppingCard mix={mix} />}
 
+                {results[0] && analyzedInput && (
+                  <PlantationPlan crop={results[0]} input={analyzedInput} />
+                )}
+
                 <ProfitChart results={results} />
 
                 {others.length > 0 && (
