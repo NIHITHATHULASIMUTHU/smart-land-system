@@ -58,5 +58,5 @@ Smart Land Intelligence System is an AI-based agriculture application that helps
 
 ### Step 1: Clone the Repository
 ```bash
-git clone <your-repo-link>
+git clone <https://github.com/NIHITHATHULASIMUTHU/smart-land-system>
 cd smart-land-system
